@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TODO</title>
+  <style>
+    :root { --fg: #1f2328; --muted: #6e7781; --line: #d8dee4; --accent: #2f6f4f; --bg: #fafaf7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+           color: var(--fg); background: var(--bg); }
+    main { max-width: 560px; margin: 48px auto; padding: 0 20px; }
+    h1 { font-size: 1.5rem; margin: 0 0 20px; }
+    form { display: flex; gap: 8px; margin-bottom: 20px; }
+    input[type=text] { flex: 1; padding: 10px 12px; font-size: 1rem; border: 1px solid var(--line); border-radius: 6px; }
+    button { padding: 10px 16px; font-size: 0.95rem; border: 1px solid var(--accent); border-radius: 6px;
+             background: var(--accent); color: #fff; cursor: pointer; }
+    button.secondary { background: #fff; color: var(--accent); padding: 6px 12px; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+    li { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+    .num { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2.5em; }
+    .text { flex: 1; word-break: break-word; }
+    li.done .text { color: var(--muted); text-decoration: line-through; }
+    .badge { font-size: 0.8rem; color: var(--muted); }
+    .empty { color: var(--muted); padding: 16px 4px; }
+    .error { color: #b42318; min-height: 1.4em; margin: -8px 0 12px; font-size: 0.9rem; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+               color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>TODO</h1>
+  <form id="add-form">
+    <input id="add-text" type="text" placeholder="新しいタスク" autocomplete="off" required>
+    <button type="submit">追加</button>
+  </form>
+  <div class="error" id="error" role="alert"></div>
+  <div class="toolbar">
+    <span id="summary"></span>
+    <button class="secondary" id="reload" type="button">再読み込み</button>
+  </div>
+  <ul id="list"></ul>
+</main>
+<script>
+  const listEl = document.getElementById('list');
+  const errorEl = document.getElementById('error');
+  const summaryEl = document.getElementById('summary');
+  const form = document.getElementById('add-form');
+  const input = document.getElementById('add-text');
+
+  async function api(method, url, body) {
+    const res = await fetch(url, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '通信に失敗しました');
+    return data;
+  }
+
+  function render(todos) {
+    listEl.replaceChildren();
+    const remaining = todos.filter((t) => !t.done).length;
+    summaryEl.textContent = `全 ${todos.length} 件 / 未完了 ${remaining} 件`;
+    if (todos.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = 'タスクはありません';
+      listEl.append(li);
+      return;
+    }
+    for (const t of todos) {
+      const li = document.createElement('li');
+      if (t.done) li.classList.add('done');
+
+      const num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = `${t.id}.`;
+
+      const text = document.createElement('span');
+      text.className = 'text';
+      text.textContent = t.text;
+
+      li.append(num, text);
+
+      if (t.done) {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = '完了';
+        li.append(badge);
+      } else {
+        const btn = document.createElement('button');
+        btn.className = 'secondary';
+        btn.type = 'button';
+        btn.textContent = '完了にする';
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          try {
+            await api('POST', `/api/todos/${t.id}/done`);
+            await load();
+          } catch (e) {
+            showError(e);
+            btn.disabled = false;
+          }
+        });
+        li.append(btn);
+      }
+      listEl.append(li);
+    }
+  }
+
+  function showError(e) { errorEl.textContent = e ? e.message : ''; }
+
+  async function load() {
+    try {
+      render(await api('GET', '/api/todos'));
+      showError(null);
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    try {
+      await api('POST', '/api/todos', { text });
+      input.value = '';
+      await load();
+    } catch (e) {
+      showError(e);
+    }
+  });
+
+  document.getElementById('reload').addEventListener('click', load);
+  // CLI で追加した分も反映されるよう、タブに戻ったときにも読み直す
+  window.addEventListener('focus', load);
+  load();
+</script>
+</body>
+</html>
