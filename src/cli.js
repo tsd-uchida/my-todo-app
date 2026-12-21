@@ -6,7 +6,8 @@ const { createStore } = require('./store');
 const USAGE = `使い方:
   node src/cli.js add <内容>   タスクを追加する
   node src/cli.js list         タスクの一覧を表示する
-  node src/cli.js done <番号>  タスクを完了にする`;
+  node src/cli.js done <番号>  タスクを完了にする
+  node src/cli.js clear        完了済みのタスクをすべて削除する`;
 
 function format(todo) {
   return `${String(todo.id).padStart(3)}. [${todo.done ? 'x' : ' '}] ${todo.text}`;
@@ -35,6 +36,11 @@ function main(argv) {
       if (rest.length === 0) throw new Error('番号を指定してください');
       const todo = store.complete(rest[0]);
       console.log(`完了にしました: ${format(todo)}`);
+      break;
+    }
+    case 'clear': {
+      const n = store.clearDone();
+      console.log(n > 0 ? `完了済みのタスクを ${n} 件削除しました` : '完了済みのタスクはありません');
       break;
     }
     default:

@@ -106,6 +106,43 @@ test('完了済みタスクを消した後でも番号が重複しない', () =>
   assert.equal(createStore(file).add('y').id, 6);
 });
 
+test('clearDone は完了済みだけを消し、件数を返す', () => {
+  const store = createStore(file);
+  store.add('a');
+  store.add('b');
+  store.add('c');
+  store.complete(1);
+  store.complete(3);
+
+  assert.equal(store.clearDone(), 2);
+  const rest = store.list();
+  assert.deepEqual(rest.map((t) => t.id), [2]);
+  assert.equal(rest[0].done, false);
+});
+
+test('clearDone は完了済みがなければ 0 を返し、何も変えない', () => {
+  const store = createStore(file);
+  store.add('a');
+  assert.equal(store.clearDone(), 0);
+  assert.deepEqual(store.list().map((t) => t.text), ['a']);
+});
+
+test('clearDone はファイルがない・空でも 0 を返す', () => {
+  assert.equal(createStore(file).clearDone(), 0);
+  fs.writeFileSync(file, '');
+  assert.equal(createStore(file).clearDone(), 0);
+});
+
+test('clearDone の結果は別のストアからも見える', () => {
+  const cli = createStore(file);
+  const web = createStore(file);
+  cli.add('a');
+  cli.add('b');
+  web.complete(1);
+  assert.equal(cli.clearDone(), 1);
+  assert.deepEqual(web.list().map((t) => t.text), ['b']);
+});
+
 test('配列でない JSON はエラーになる', () => {
   fs.writeFileSync(file, '{"a":1}');
   assert.throws(() => createStore(file).list(), /形式が正しくありません/);

@@ -51,6 +51,11 @@ function createServer(store = createStore(process.env.TODO_FILE || undefined)) {
         return;
       }
 
+      if (pathname === '/api/todos/done') {
+        if (req.method === 'DELETE') return sendJson(res, 200, { removed: store.clearDone() });
+        return sendJson(res, 405, { error: 'このメソッドは使えません' });
+      }
+
       if (pathname === '/api/todos') {
         if (req.method === 'GET') return sendJson(res, 200, store.list());
         if (req.method === 'POST') {

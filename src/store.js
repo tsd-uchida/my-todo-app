@@ -70,7 +70,15 @@ function createStore(filePath = DEFAULT_FILE) {
     return todo;
   }
 
-  return { list, add, complete, filePath };
+  function clearDone() {
+    const todos = load();
+    const remaining = todos.filter((t) => !t.done);
+    const removed = todos.length - remaining.length;
+    if (removed > 0) save(remaining);
+    return removed;
+  }
+
+  return { list, add, complete, clearDone, filePath };
 }
 
 module.exports = { createStore, DEFAULT_FILE };
