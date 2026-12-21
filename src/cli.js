@@ -29,6 +29,8 @@ function main(argv) {
         console.log('タスクはありません');
       } else {
         todos.forEach((t) => console.log(format(t)));
+        const remaining = todos.filter((t) => !t.done).length;
+        console.log(`全 ${todos.length} 件 / 未完了 ${remaining} 件`);
       }
       break;
     }
