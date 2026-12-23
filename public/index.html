@@ -25,8 +25,10 @@
     .badge { font-size: 0.8rem; color: var(--muted); }
     .empty { color: var(--muted); padding: 16px 4px; }
     .error { color: #b42318; min-height: 1.4em; margin: -8px 0 12px; font-size: 0.9rem; }
-    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-top: 12px;
                color: var(--muted); font-size: 0.9rem; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tabs button[aria-selected=true] { background: var(--accent); color: #fff; }
   </style>
 </head>
 <body>
@@ -37,14 +39,16 @@
     <button type="submit">追加</button>
   </form>
   <div class="error" id="error" role="alert"></div>
-  <div class="toolbar">
-    <span id="summary"></span>
-    <span>
-      <button class="secondary" id="clear-done" type="button" disabled>完了済みを削除</button>
-      <button class="secondary" id="reload" type="button">再読み込み</button>
-    </span>
+  <div class="tabs" role="tablist">
+    <button class="secondary tab" type="button" role="tab" data-filter="all" aria-selected="true">全部</button>
+    <button class="secondary tab" type="button" role="tab" data-filter="done" aria-selected="false">完了</button>
+    <button class="secondary tab" type="button" role="tab" data-filter="active" aria-selected="false">未完了</button>
   </div>
   <ul id="list"></ul>
+  <div class="toolbar">
+    <span id="summary"></span>
+    <button class="secondary" id="clear-done" type="button" disabled>完了済みを削除</button>
+  </div>
 </main>
 <script>
   const listEl = document.getElementById('list');
@@ -53,7 +57,11 @@
   const form = document.getElementById('add-form');
   const input = document.getElementById('add-text');
   const clearBtn = document.getElementById('clear-done');
+  const tabs = document.querySelectorAll('.tab');
   let doneCount = 0;
+  let filter = 'all';
+  let allTodos = [];
+  const EMPTY = { all: 'タスクはありません', done: '完了したタスクはありません', active: '未完了のタスクはありません' };
 
   async function api(method, url, body) {
     const res = await fetch(url, {
@@ -67,19 +75,21 @@
   }
 
   function render(todos) {
+    allTodos = todos;
     listEl.replaceChildren();
     const remaining = todos.filter((t) => !t.done).length;
     doneCount = todos.length - remaining;
     clearBtn.disabled = doneCount === 0;
     summaryEl.textContent = `全 ${todos.length} 件 / 未完了 ${remaining} 件`;
-    if (todos.length === 0) {
+    const shown = todos.filter((t) => filter === 'all' || (filter === 'done') === t.done);
+    if (shown.length === 0) {
       const li = document.createElement('li');
       li.className = 'empty';
-      li.textContent = 'タスクはありません';
+      li.textContent = EMPTY[filter];
       listEl.append(li);
       return;
     }
-    for (const t of todos) {
+    for (const t of shown) {
       const li = document.createElement('li');
       if (t.done) li.classList.add('done');
 
@@ -119,7 +129,15 @@
     }
   }
 
-  function showError(e) { errorEl.textContent = e ? e.message : ''; }
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => {
+      filter = tab.dataset.filter;
+      for (const t of tabs) t.setAttribute('aria-selected', String(t === tab));
+      render(allTodos);
+    });
+  }
+
+  function showError(e) {errorEl.textContent = e ? e.message : ''; }
 
   async function load() {
     try {
@@ -155,7 +173,6 @@
     }
   });
 
-  document.getElementById('reload').addEventListener('click', load);
   // CLI で追加した分も反映されるよう、タブに戻ったときにも読み直す
   window.addEventListener('focus', load);
   load();
